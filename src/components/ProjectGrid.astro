@@ -1,0 +1,270 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import Icon from './Icon.astro';
+
+interface Props {
+  items: CollectionEntry<'projects'>[];
+  filter?: boolean;
+  id?: string;
+  /** How many leading projects show their architecture diagram. */
+  lead?: number;
+}
+const { items, filter = true, id = 'catalog', lead = 0 } = Astro.props;
+const cats = [
+  { v: 'all', label: 'All', n: items.length },
+  { v: 'ai', label: 'AI systems', n: items.filter((p) => p.data.category === 'ai').length },
+  { v: 'platform', label: 'Platform', n: items.filter((p) => p.data.category === 'platform').length },
+  { v: 'tools', label: 'Tools', n: items.filter((p) => p.data.category === 'tools').length },
+].filter((c) => c.n > 0);
+const catLabel = { ai: 'AI system', platform: 'Platform', tools: 'Tool' } as const;
+const isSlug = (t: string) => /^[a-z0-9-]+$/.test(t);
+---
+
+<div class="catalog" id={id}>
+  {
+    filter && (
+      <fieldset class="filters" aria-label="Filter projects">
+        {cats.map((c, i) => (
+          <label>
+            <input type="radio" name={`${id}-cat`} value={c.v} checked={i === 0} data-cat-filter={c.v} />
+            <span>
+              {c.label} <span class="n mono">{c.n}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+    )
+  }
+  <ul class="cards">
+    {
+      items.map((p, i) => (
+        <li data-cat={p.data.category} class:list={{ lead: i < lead && p.data.diagram }}>
+          <article class="pcard">
+            {i < lead && p.data.diagram && (
+              <div class="shot" aria-hidden="true">
+                {(['dark', 'light'] as const).map((v) => (
+                  <img class={v} src={p.data.diagram!.replace(/\.svg$/, `.${v}.svg`)} alt="" width="570" height="216" loading="lazy" decoding="async" />
+                ))}
+              </div>
+            )}
+            <div class="txt">
+              <h3 class:list={['display', { slug: isSlug(p.data.title) }]}>
+                <a href={`/projects/${p.id}/`} class="stretched" data-vt={`proj-${p.id}`}>
+                  {p.data.title}
+                </a>
+              </h3>
+              <p class="tagline">{p.data.tagline}</p>
+            </div>
+            <div class="facts">
+              {p.data.metrics[0] && (
+                <p class="metric">
+                  <strong class="tabular">{p.data.metrics[0].value}</strong> {p.data.metrics[0].label}
+                </p>
+              )}
+              <p class="state">
+                {catLabel[p.data.category]}, {p.data.status === 'archived' ? `archived ${p.data.year}` : p.data.year}
+              </p>
+            </div>
+            <a class="repo" href={p.data.repo} rel="noopener" aria-label={`${p.data.title} on GitHub`}>
+              <Icon name="github" size={18} />
+            </a>
+          </article>
+        </li>
+      ))
+    }
+  </ul>
+</div>
+
+<style>
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-bottom: 1.75rem;
+    border: 0;
+    padding: 0;
+  }
+  .filters label {
+    position: relative;
+  }
+  .filters input {
+    position: absolute;
+    opacity: 0;
+    inset: 0;
+    cursor: pointer;
+  }
+  .filters label > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.9rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    font-size: 0.88rem;
+    color: var(--fg-muted);
+    transition: all var(--t-2) var(--ease-out);
+  }
+  .filters .n {
+    font-size: 0.75rem;
+    color: var(--fg-faint);
+  }
+  .filters input:checked + span {
+    background: var(--fg);
+    color: var(--bg);
+    border-color: var(--fg);
+  }
+  .filters input:checked + span .n {
+    color: color-mix(in oklch, var(--bg) 60%, var(--fg));
+  }
+  .filters input:focus-visible + span {
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+  }
+  .catalog:has([data-cat-filter='ai']:checked) li[data-cat]:not([data-cat='ai']),
+  .catalog:has([data-cat-filter='platform']:checked) li[data-cat]:not([data-cat='platform']),
+  .catalog:has([data-cat-filter='tools']:checked) li[data-cat]:not([data-cat='tools']) {
+    display: none;
+  }
+  /* A register, not a wall of cards: the leading projects show their architecture, the rest are rows. */
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1.25rem;
+  }
+  .cards li {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--line);
+  }
+  .cards li:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+  .cards li.lead {
+    grid-column: auto;
+    border-top: 0;
+    margin-bottom: 1.75rem;
+  }
+  .pcard {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr) 2.5rem;
+    gap: 0.5rem 2.5rem;
+    align-items: start;
+    padding-block: 1.35rem;
+  }
+  .lead .pcard {
+    height: 100%;
+    grid-template-columns: minmax(0, 1fr) 2.5rem;
+    grid-template-rows: auto 1fr auto;
+    padding: 0 0 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg-raised);
+  }
+  .lead .txt,
+  .lead .facts {
+    padding-inline: 1.35rem 0;
+  }
+  .lead .txt {
+    grid-column: 1 / -1;
+    padding-right: 1.35rem;
+  }
+  .lead .repo {
+    margin-right: 1.35rem;
+  }
+  .shot {
+    grid-column: 1 / -1;
+    height: 13.5rem;
+    margin-bottom: 0.85rem;
+    overflow: hidden;
+    background: var(--bg-sunken);
+    border-bottom: 1px solid var(--line);
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+  .shot img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 35% 50%;
+    transition: scale var(--t-5) var(--ease-out);
+  }
+  .pcard:hover .shot img {
+    scale: 1.04;
+  }
+  :global(:root[data-theme='light']) .shot .dark,
+  :global(:root:not([data-theme='light'])) .shot .light {
+    display: none;
+  }
+  h3 {
+    font-size: 1.3rem;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    overflow-wrap: break-word;
+  }
+  h3.slug {
+    font-size: 1.15rem;
+    font-stretch: 112%;
+    letter-spacing: -0.01em;
+  }
+  .pcard:hover h3 a {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.18em;
+  }
+  .stretched::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .tagline {
+    margin-top: 0.45rem;
+    max-width: 54ch;
+    color: var(--fg-muted);
+    font-size: 0.97rem;
+    line-height: 1.5;
+  }
+  .facts {
+    align-self: end;
+    font-size: 0.88rem;
+    line-height: 1.45;
+    color: var(--fg-muted);
+  }
+  .cards li:not(.lead) .facts {
+    align-self: start;
+  }
+  .metric strong {
+    color: var(--fg);
+    font-weight: 650;
+  }
+  .repo {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: var(--radius);
+    color: var(--fg-muted);
+    transition:
+      color var(--t-2),
+      background-color var(--t-2);
+  }
+  .repo:hover {
+    color: var(--fg);
+    background: color-mix(in oklch, var(--fg) 9%, transparent);
+  }
+  @media (max-width: 760px) {
+    .cards li.lead {
+      grid-column: 1 / -1;
+      margin-bottom: 1.25rem;
+    }
+    .cards li:not(.lead) .pcard {
+      grid-template-columns: minmax(0, 1fr) 2.5rem;
+    }
+    .cards li:not(.lead) .txt {
+      grid-column: 1 / -1;
+    }
+    .shot {
+      height: 10.5rem;
+    }
+  }
+</style>

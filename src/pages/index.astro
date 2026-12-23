@@ -1,0 +1,149 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Hero from '../components/Hero.astro';
+import GameDay from '../components/GameDay.astro';
+import WorkList from '../components/WorkList.astro';
+import ProjectGrid from '../components/ProjectGrid.astro';
+import CareerTrace from '../components/CareerTrace.astro';
+import CertWall from '../components/CertWall.astro';
+import AskPanel from '../components/AskPanel.astro';
+import ContactCTA from '../components/ContactCTA.astro';
+import Icon from '../components/Icon.astro';
+import { highlights, profile } from '../data/profile';
+
+const work = (await getCollection('work')).sort((a, b) => a.data.order - b.data.order);
+const featured = work.filter((w) => w.data.featured).slice(0, 5);
+const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
+
+const jsonLd = [
+  {
+    '@type': 'ProfilePage',
+    '@id': `${Astro.site}#profile`,
+    url: Astro.site?.toString(),
+    name: `${profile.name}: ${profile.headline}`,
+    mainEntity: { '@id': `${Astro.site}#person` },
+  },
+];
+---
+
+<BaseLayout jsonLd={jsonLd} type="profile">
+  <Hero />
+
+  <section id="game-day" class="section container-x" aria-labelledby="game-title">
+    <div class="section-head">
+      <h2 id="game-title" class="section-title">Break something. <em>Then run the runbook.</em></h2>
+      <p class="lede">
+        Pick a failure and choose each next move. The steps and the reasons come from the case studies. These are practice drills, not incident reports.
+      </p>
+    </div>
+    <GameDay items={work} />
+  </section>
+
+  <section class="facts container-x" aria-label="At a glance">
+    <ul>
+      {
+        highlights.map((h) => (
+          <li>
+            <span class="v display tabular">{h.value}</span>
+            <span class="l">{h.label}</span>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section class="section container-x" aria-labelledby="work-title">
+    <div class="section-head">
+      <h2 id="work-title" class="section-title">Platforms in production, <em>and what it took to get them there.</em></h2>
+      <p class="lede">
+        Each one is written up as context, constraints, decisions and outcomes.
+      </p>
+    </div>
+    <WorkList items={featured} />
+    <a class="more link" href="/work/">All {work.length} case studies <Icon name="arrow-right" size={16} /></a>
+  </section>
+
+  <section class="section container-x" aria-labelledby="proj-title">
+    <div class="section-head">
+      <h2 id="proj-title" class="section-title">Things I’ve built <em>in the open.</em></h2>
+      <p class="lede">
+        Tools and templates, each with an honest list of limitations.
+      </p>
+    </div>
+    <ProjectGrid items={projects.slice(0, 6)} lead={2} filter={false} id="home-catalog" />
+    <a class="more link" href="/projects/">All {projects.length} projects <Icon name="arrow-right" size={16} /></a>
+  </section>
+
+  <section class="section container-x" aria-labelledby="trace-title">
+    <div class="section-head">
+      <h2 id="trace-title" class="section-title">A career, <em>one long-running trace.</em></h2>
+      <p class="lede">Each span is a role, rendered like a distributed trace. Open the full trace for the detail behind each one.</p>
+    </div>
+    <CareerTrace compact />
+    <a class="more link" href="/experience/">Open the full trace <Icon name="arrow-right" size={16} /></a>
+  </section>
+
+  <section class="section container-x" aria-labelledby="ask-title">
+    <div class="section-head">
+      <h2 id="ask-title" class="section-title">Questions? <em>Ask my public record.</em></h2>
+      <p class="lede">
+        A small retrieval-augmented assistant grounded only in this site. It cites its sources, refuses what it can’t answer, and
+        its <a class="link" href="/evals/">evals are public</a>.
+      </p>
+    </div>
+    <AskPanel />
+  </section>
+
+  <section class="section container-x" aria-labelledby="cred-title">
+    <div class="section-head">
+      <h2 id="cred-title" class="section-title">Certifications.</h2>
+    </div>
+    <CertWall />
+  </section>
+
+  <ContactCTA />
+</BaseLayout>
+
+<style>
+  .facts ul {
+    display: grid;
+    grid-template-columns: repeat(6, auto);
+    justify-content: space-between;
+    gap: 1.5rem 2rem;
+    padding-block: 1.75rem;
+    border-block: 1px solid var(--line);
+  }
+  .facts li {
+    display: grid;
+    align-content: start;
+    gap: 0.5rem;
+    max-width: 11rem;
+  }
+  .facts .v {
+    font-size: var(--step-2);
+    line-height: 1;
+  }
+  .facts .l {
+    font-size: 0.88rem;
+    color: var(--fg-muted);
+    line-height: 1.35;
+  }
+  .more {
+    margin-top: 2rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: 500;
+  }
+  @media (max-width: 1000px) {
+    .facts ul {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 560px) {
+    .facts ul {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

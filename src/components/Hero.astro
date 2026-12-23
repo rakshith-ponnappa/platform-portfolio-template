@@ -1,0 +1,402 @@
+---
+import { Picture } from 'astro:assets';
+import Icon from './Icon.astro';
+import Hero3D from './Hero3D.astro';
+import portrait from '../assets/portrait.png';
+import { profile, phoneHref, handle, clients, experience, certifications, fmtMonth } from '../data/profile';
+import { uptimeParts } from '../scripts/ui';
+
+const u = uptimeParts(profile.careerStart);
+const current = experience.find((r) => r.end === null)!;
+// Featured certs as short codes; uncoded ones collapse to issuer (+ "Pro"), e.g. "AWS Pro ×2".
+const certCodes = new Map<string, number>();
+for (const c of certifications.filter((c) => c.featured)) {
+  const k = c.code ?? `${c.issuer}${/Professional/.test(c.name) ? ' Pro' : ''}`;
+  certCodes.set(k, (certCodes.get(k) ?? 0) + 1);
+}
+const certTags = [...certCodes].map(([k, n]) => (n > 1 ? `${k} ×${n}` : k));
+// The name is set as large as its length allows, on one line.
+const nameWidth = [...profile.name].reduce((w, ch) => w + (/[mwMW]/.test(ch) ? 1.6 : /[A-Z]/.test(ch) ? 1.25 : /[iljt .'-]/.test(ch) ? 0.6 : 1), 0);
+const nameFit = `fit-${[[7.4, 8], [11.3, 12], [15, 16], [19, 20]].find(([max]) => nameWidth <= max)?.[1] ?? "wrap"}`;
+const first = [...experience].sort((a, b) => a.start.localeCompare(b.start))[0];
+---
+
+<section class="hero" aria-labelledby="hero-name">
+  <div class="container-x masthead">
+    <h1 id="hero-name" class:list={['name', 'enter', nameFit]}>{profile.name}</h1>
+    <p class="status mono">
+      <span class="now"><span class="dot"></span> {profile.status}</span>
+      <span>{profile.city} <time data-clock data-tz={profile.timeZone}>--:--</time> {profile.timeZoneLabel}</span>
+    </p>
+  </div>
+
+  <div class="stage">
+  <Hero3D />
+  <div class="container-x hero-grid">
+    <div class="copy">
+      <p class="role">
+        <strong>{profile.headline}.</strong> {profile.heroLine}
+      </p>
+      <p class="pitch">{profile.heroPitch}</p>
+      <div class="ctas">
+        <a class="btn btn-primary" href={profile.resumePdf} download>
+          <Icon name="download" /> Download résumé
+        </a>
+        <a class="btn" href="/contact/">Open a ticket</a>
+        <a class="btn btn-break" href="#game-day">Break something</a>
+      </div>
+      <p class="direct mono">
+        <a href={`mailto:${profile.email}`}><Icon name="mail" size={14} /> {profile.email}</a>
+        {profile.phone && <a href={phoneHref}><Icon name="phone" size={14} /> {profile.phone}</a>}
+      </p>
+    </div>
+
+    <aside class="node" aria-label="At a glance">
+      <figure class="portrait">
+        <Picture
+          src={portrait}
+          alt={`Portrait of ${profile.name}`}
+          widths={[320, 480, 640, 846]}
+          sizes="(max-width: 900px) 72vw, 380px"
+          formats={['avif', 'webp']}
+          fallbackFormat="jpg"
+          loading="eager"
+          fetchpriority="high"
+          class="portrait-img"
+        />
+        <figcaption class="mono">
+          <span>node/{handle}</span>
+          <span class="ready"><span class="dot"></span> Ready</span>
+        </figcaption>
+      </figure>
+      <dl class="uptime mono tabular" data-uptime={profile.careerStart}>
+        <div>
+          <dt>uptime</dt>
+          <dd>
+            <span data-u="y">{u.y}</span>y <span data-u="m">{String(u.m).padStart(2, '0')}</span>m <span data-u="d"
+              >{String(u.d).padStart(2, '0')}</span
+            >d <span class="hms" data-u="hms">{u.hms}</span>
+          </dd>
+        </div>
+        <div><dt>since</dt><dd>{fmtMonth(first.start)} · {first.company}</dd></div>
+        <div><dt>current</dt><dd>{current.title} · {current.company}</dd></div>
+        <div><dt>regions</dt><dd>{profile.regions}</dd></div>
+        <div>
+          <dt>certs</dt>
+          <dd>
+            <a class="certs" href="/credentials/">
+              <span class="cert-n">{certifications.length}</span>
+              <span class="sr-only"> certifications, including</span>
+              {certTags.map((t) => <span class="cert-tag">{t}</span>)}
+            </a>
+          </dd>
+        </div>
+      </dl>
+    </aside>
+  </div>
+
+  </div>
+
+  {clients.length > 0 && (
+  <div class="container-x delivered">
+    <p id="delivered">Delivered for</p>
+    <ul class="run" aria-labelledby="delivered">
+      {clients.map((c) => <li>{c}</li>)}
+    </ul>
+  </div>
+  )}
+</section>
+
+<style>
+  .hero {
+    padding-top: clamp(1.25rem, 2.5vw, 2rem);
+    overflow: clip;
+  }
+  .masthead {
+    container-type: inline-size;
+  }
+  .stage {
+    position: relative;
+    isolation: isolate;
+    padding-top: clamp(1.75rem, 3vw, 2.5rem);
+    padding-bottom: clamp(2rem, 4vw, 3.25rem);
+  }
+  .hero-grid {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    gap: clamp(2rem, 5vw, 5rem);
+    align-items: start;
+  }
+  .name {
+    font-family: var(--font-display);
+    font-weight: 680;
+    font-stretch: 125%;
+    letter-spacing: -0.045em;
+    line-height: 0.95;
+    margin-left: -0.055em;
+    color: var(--fg);
+    white-space: nowrap;
+    view-transition-name: hero-name;
+  }
+  .fit-8 { font-size: 19cqi; }
+  .fit-12 { font-size: 14.15cqi; }
+  .fit-16 { font-size: 11cqi; }
+  .fit-20 { font-size: 8.6cqi; }
+  .fit-wrap { font-size: var(--step-5); white-space: normal; }
+  .status {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.35rem 1.5rem;
+    margin-top: clamp(0.6rem, 1.2vw, 1rem);
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.82rem;
+    color: var(--fg-muted);
+  }
+  .now {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    color: var(--fg);
+  }
+  .role {
+    font-size: var(--step-2);
+    line-height: 1.25;
+    letter-spacing: -0.022em;
+    font-weight: 450;
+    max-width: 32ch;
+    text-wrap: pretty;
+  }
+  .role strong {
+    font-weight: 650;
+  }
+  .pitch {
+    margin-top: 1.25rem;
+    max-width: 58ch;
+    color: var(--fg-muted);
+  }
+  .ctas {
+    margin-top: 2.2rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.7rem;
+  }
+  .direct {
+    margin-top: 1.1rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.4rem;
+    font-size: 0.8rem;
+  }
+  .direct a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 1.75rem;
+    color: var(--fg-muted);
+    transition: color var(--t-2);
+  }
+  .direct a:hover {
+    color: var(--signal);
+  }
+  /* Hazard edge: the one button on the page that breaks something. */
+  .btn-break {
+    position: relative;
+    padding-bottom: 5px;
+    overflow: hidden;
+  }
+  .btn-break::before {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 6px;
+    background: repeating-linear-gradient(-45deg, var(--hazard) 0 5px, oklch(0.19 0.03 205) 5px 10px);
+  }
+  .btn-break:hover {
+    border-color: var(--amber);
+  }
+
+  .node {
+    display: grid;
+    gap: 0.9rem;
+    justify-self: end;
+    width: min(100%, 320px);
+    margin-top: 3.5rem;
+  }
+  .portrait {
+    position: relative;
+    margin: 0;
+    border-radius: var(--radius);
+    overflow: hidden;
+    border: 1px solid var(--line-soft);
+    background: oklch(0.24 0.03 205);
+    aspect-ratio: 8 / 7;
+    view-transition-name: portrait;
+  }
+  .portrait::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, oklch(0.17 0.03 205 / 0.85), transparent 32%);
+    pointer-events: none;
+  }
+  .portrait :global(.portrait-img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 12%;
+  }
+  .portrait figcaption {
+    position: absolute;
+    z-index: 1;
+    left: 0.9rem;
+    right: 0.9rem;
+    bottom: 0.8rem;
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: oklch(0.94 0.015 170);
+  }
+  .ready {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: oklch(0.85 0.17 158);
+  }
+  .ready .dot {
+    --c: oklch(0.85 0.17 158);
+    width: 6px;
+    height: 6px;
+  }
+  .uptime {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0.95rem 1.05rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--line-soft);
+    background: color-mix(in oklch, var(--bg-raised) 94%, transparent);
+    backdrop-filter: blur(8px);
+    font-size: 0.76rem;
+  }
+  .uptime div {
+    display: grid;
+    grid-template-columns: 4.6rem 1fr;
+    gap: 0.5rem;
+  }
+  .uptime dt {
+    color: var(--fg-faint);
+  }
+  .uptime dd {
+    color: var(--fg);
+    text-wrap: balance;
+  }
+  .uptime div:first-child dd {
+    color: var(--signal);
+  }
+  .hms {
+    color: var(--fg-muted);
+  }
+  .uptime dd .link {
+    color: inherit;
+  }
+  .certs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+    color: inherit;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .cert-n {
+    margin-right: 0.15rem;
+    color: var(--fg);
+  }
+  .cert-tag {
+    padding: 0.05rem 0.4rem;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: var(--fg-muted);
+    white-space: nowrap;
+    transition:
+      border-color var(--t-2),
+      color var(--t-2);
+  }
+  .certs:hover .cert-tag {
+    border-color: color-mix(in oklch, var(--signal) 55%, var(--line));
+    color: var(--fg);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hms {
+      display: none;
+    }
+  }
+
+  .delivered {
+    display: grid;
+    grid-template-columns: 9rem minmax(0, 1fr);
+    gap: 0.6rem 2rem;
+    padding-block: 1.4rem clamp(2rem, 4vw, 3rem);
+    color: var(--fg-muted);
+  }
+  .run {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1.75rem;
+    font-weight: 550;
+    letter-spacing: -0.01em;
+    color: var(--fg);
+  }
+
+  @media (max-width: 900px) {
+    .hero-grid {
+      grid-template-columns: 1fr;
+    }
+    .delivered {
+      grid-template-columns: 1fr;
+    }
+    .node {
+      margin-top: 0;
+      justify-self: start;
+      grid-template-columns: minmax(0, 200px) 1fr;
+      width: 100%;
+      align-items: end;
+    }
+  }
+  @media (max-width: 560px) {
+    .node {
+      grid-template-columns: 7.5rem minmax(0, 1fr);
+      align-items: stretch;
+    }
+    .portrait {
+      width: 100%;
+      aspect-ratio: auto;
+      min-height: 100%;
+    }
+    .portrait figcaption {
+      display: none;
+    }
+    .uptime {
+      font-size: 0.75rem;
+      padding: 0.75rem 0.85rem;
+    }
+    .uptime div {
+      grid-template-columns: 3.75rem minmax(0, 1fr);
+    }
+    .ctas .btn {
+      flex: 1 1 100%;
+      justify-content: center;
+    }
+  }
+</style>

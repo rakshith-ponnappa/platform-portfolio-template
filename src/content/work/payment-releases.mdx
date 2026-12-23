@@ -1,0 +1,48 @@
+---
+title: "Blue/green releases for payment services"
+client: "Example Bank"
+industry: "Banking"
+employer: "Example Bank"
+period: "2020 - 2021"
+role: "Site Reliability Engineer"
+summary: "Sample case study: payment releases needed a night shift. Blue/green deployment made rollback a routing change."
+clouds: ["Azure"]
+stack: ["AKS", "Terraform", "GitHub Actions", "Prometheus"]
+metrics:
+  - { value: "1", label: "routing change to roll back (sample figure)" }
+order: 2
+featured: true
+drill:
+  title: "Ship a bad release"
+  nodes:
+    - { id: users, label: "Card payments", at: [1, 1] }
+    - { id: router, label: "Router", at: [2, 1] }
+    - { id: blue, label: "Current version", at: [3, 1] }
+    - { id: green, label: "New version", at: [3, 2], state: idle }
+  edges: [[users, router], [router, blue], [router, green]]
+  steps:
+    - do: "Release a broken build"
+      then: "The new version is up but fails its payment check. Traffic is still on the current version."
+      set: { green: failed }
+    - do: "Keep traffic where it is"
+      then: "The router only switches when the new version passes. No customer has seen the bad build."
+      trap: { do: "Patch it in place", why: "In-place fixes leave no clean way back." }
+      set: { router: ok, blue: ok }
+    - do: "Fix it and try again"
+      then: "The next build passes the same check, and the router moves traffic."
+      set: { green: ok }
+  result: "Rolling back and releasing are the same switch, so both are exercised every time."
+---
+
+## Context
+
+A second sample case study, so you can see how lists, previous and next links and the drill picker behave with more than one entry.
+
+## What I did
+
+1. **Ran two versions side by side.** The old one stays up until the new one is proven.
+2. **Made the check decide.** A payment smoke test gates the switch.
+
+## Outcome
+
+Rollback became a routing change instead of a redeploy.

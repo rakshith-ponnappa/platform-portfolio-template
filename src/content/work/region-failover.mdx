@@ -1,0 +1,64 @@
+---
+title: "Making region failover a routine drill"
+client: "Sample Retail"
+industry: "Retail"
+employer: "Sample Retail"
+period: "2024 - 2025"
+role: "Senior Platform Engineer"
+summary: "Sample case study: the online shop could fail over to a second region on paper only. We rehearsed it every quarter until it was routine."
+clouds: ["AWS"]
+stack: ["EKS", "Terraform", "PostgreSQL", "Route 53", "Argo CD"]
+metrics:
+  - { value: "4", label: "failover drills a year (sample figure)" }
+  - { value: "2", label: "regions" }
+order: 1
+featured: true
+drill:
+  title: "Lose the primary region"
+  nodes:
+    - { id: dns, label: "DNS", at: [1, 1] }
+    - { id: appa, label: "App, region A", at: [2, 1] }
+    - { id: dba, label: "Database, region A", at: [3, 1] }
+    - { id: appb, label: "App, region B", at: [2, 2], state: idle }
+    - { id: dbb, label: "Database, region B", at: [3, 2], state: idle }
+  edges: [[dns, appa], [appa, dba], [dba, dbb], [dns, appb], [appb, dbb]]
+  steps:
+    - do: "Take region A down"
+      then: "The shop stops answering. Region B has the images and a replica of the data, but takes no traffic yet."
+      set: { appa: failed, dba: failed }
+    - do: "Promote the replica"
+      then: "The database in region B becomes the primary. It goes first because the app cannot start without it."
+      trap: { do: "Switch DNS now", why: "Customers would reach an app whose database is still read-only." }
+      set: { dbb: ok }
+    - do: "Start the app in region B"
+      then: "The app scales up and passes its health checks against the new primary."
+      set: { appb: ok }
+    - do: "Move DNS"
+      then: "Traffic moves once region B is proven healthy."
+      set: { dns: ok }
+  result: "The shop is running in region B. Replace this drill with a failure you have really prepared for."
+---
+
+## Context
+
+This is a sample case study. Describe the situation in plain words: what the system was, who used it and why the work mattered.
+
+## Constraints
+
+- **No downtime window.** Say what you could not change.
+- **Small team.** Say what made it hard.
+
+## What I did
+
+1. **Wrote the runbook first.** The steps came before the tooling.
+2. **Rehearsed it.** Each drill found something the document had missed.
+
+## Key decisions
+
+| Decision | Why | Trade-off |
+|---|---|---|
+| Promote the database before moving traffic | The app cannot start without a writable database. | Failover has two steps instead of one. |
+
+## Outcome
+
+Use real numbers you can explain in an interview. If something is unfinished, say so.

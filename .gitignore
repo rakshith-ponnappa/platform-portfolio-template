@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.astro/
+.build-*/
+test-results/
+playwright-report/
+public/resume.pdf
+.env*
+.DS_Store

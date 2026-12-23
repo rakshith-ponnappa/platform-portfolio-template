@@ -1,0 +1,430 @@
+---
+// One failure drill: a system board and the runbook that recovers it. The visitor picks each next move; the wrong
+// one is explained and costs nothing. Without JavaScript the whole runbook reads as a plain ordered list.
+import Icon from './Icon.astro';
+import { edgeStates, nodeStates, rows, wire, CELL, STATE_WORD, type Drill } from '../lib/drill';
+
+interface Props {
+  drill: Drill;
+  id: string;
+  /** Case study to link to at the end; omitted on the case study itself. */
+  href?: string;
+}
+const { drill, id, href } = Astro.props;
+const h = rows(drill);
+---
+
+<div class="drill" data-drill data-phase="0" id={id}>
+  <div class="board" data-rows={h} aria-hidden="true">
+    <svg class="wires" viewBox={`0 0 ${3 * CELL} ${h * CELL}`} preserveAspectRatio="none">
+      {
+        drill.edges.map((e) => {
+          const s = edgeStates(drill, e);
+          return <path d={wire(drill, e)} data-s={s.join()} data-state={s[0]} />;
+        })
+      }
+    </svg>
+    <ul class="nodes">
+      {
+        drill.nodes.map((n) => {
+          const s = nodeStates(drill, n.id);
+          return (
+            <li class:list={[`c${n.at[0]}`, `r${n.at[1]}`]} data-s={s.join()} data-state={s[0]}>
+              <span class="nm">{n.label}</span>
+              <span class="st mono" data-words={s.map((x) => STATE_WORD[x]).join()}>
+                {STATE_WORD[s[0]]}
+              </span>
+            </li>
+          );
+        })
+      }
+    </ul>
+  </div>
+
+  <div class="console">
+    <div class="controls" data-controls hidden>
+      <p class="ask" data-prompt>Everything is healthy. Break it.</p>
+      <div class="moves">
+        <button class="btn btn-primary" type="button" data-move></button>
+        <button class="btn btn-primary" type="button" data-move hidden></button>
+      </div>
+      <p class="wrong" data-wrong hidden></p>
+    </div>
+    <ol class="log">
+      {
+        drill.steps.map((s) => (
+          <li data-step data-trap={s.trap?.do} data-why={s.trap?.why}>
+            <span class="do">{s.do}</span>
+            <span class="then">{s.then}</span>
+          </li>
+        ))
+      }
+    </ol>
+    <p class="result" data-result>
+      {drill.result}
+      <span class="score" data-score></span>
+      {
+        href && (
+          <a class="link" href={href}>
+            Read the case study <Icon name="arrow-right" size={14} />
+          </a>
+        )
+      }
+    </p>
+    <p class="sr-only" role="status" data-say></p>
+  </div>
+</div>
+
+<style is:global>
+  /* Global but nested: six drills of scoped attributes would add several KB to the home page. */
+  .drill {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg-raised);
+    container-type: inline-size;
+    .board {
+      position: relative;
+      display: grid;
+      min-height: 25rem;
+      padding: 0.75rem;
+      background:
+        radial-gradient(circle at 1px 1px, var(--grid) 1px, transparent 0) 0 0 / 20px 20px,
+        var(--bg-sunken);
+      border-right: 1px solid var(--line);
+      border-radius: var(--radius) 0 0 var(--radius);
+    }
+    .wires {
+      position: absolute;
+      inset: 0.75rem;
+      width: calc(100% - 1.5rem);
+      height: calc(100% - 1.5rem);
+    }
+    .wires path {
+      fill: none;
+      stroke: var(--line-strong);
+      stroke-width: 1.5;
+      vector-effect: non-scaling-stroke;
+      transition: stroke var(--t-4) var(--ease-out);
+    }
+    .wires path[data-state='ok'] {
+      stroke: var(--signal);
+    }
+    .wires path[data-state='busy'] {
+      stroke: var(--amber);
+      stroke-width: 2;
+      stroke-dasharray: 7 7;
+    }
+    .wires path[data-state='failed'] {
+      stroke: var(--red);
+      stroke-dasharray: 2 8;
+    }
+    .wires path[data-state='idle'] {
+      stroke-dasharray: 3 5;
+    }
+    .nodes {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-auto-rows: minmax(0, 1fr);
+    }
+    .c1 { grid-column: 1; }
+    .c2 { grid-column: 2; }
+    .c3 { grid-column: 3; }
+    .r1 { grid-row: 1; }
+    .r2 { grid-row: 2; }
+    .r3 { grid-row: 3; }
+    .nodes li {
+      --c: var(--line-strong);
+      place-self: center;
+      display: grid;
+      gap: 0.45rem;
+      width: min(100% - 1.25rem, 11.5rem);
+      padding: 0.7rem 0.8rem 0.65rem;
+      border: 1px solid var(--c);
+      border-top-width: 5px;
+      border-radius: 3px;
+      background: var(--bg-raised);
+      transition:
+        border-color var(--t-4) var(--ease-out),
+        background-color var(--t-4) var(--ease-out);
+    }
+    .nodes [data-state='ok'] {
+      --c: var(--signal);
+    }
+    .nodes [data-state='busy'] {
+      --c: var(--amber);
+      background: color-mix(in oklab, var(--amber) 14%, var(--bg-raised));
+    }
+    .nodes [data-state='failed'] {
+      --c: var(--red);
+      background: color-mix(in oklab, var(--red) 22%, var(--bg-raised));
+    }
+    .nodes [data-state='idle'] {
+      border-style: dashed;
+      border-top-style: solid;
+    }
+    .nm {
+      font-size: 0.92rem;
+      font-weight: 550;
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+      overflow-wrap: break-word;
+    }
+    .st {
+      font-size: 0.75rem;
+      line-height: 1.2;
+      color: var(--fg-muted);
+    }
+    .nodes [data-state='failed'] .st {
+      color: var(--red);
+    }
+    .nodes [data-state='busy'] .st {
+      color: var(--amber);
+    }
+    .nodes [data-state='ok'] .st {
+      color: var(--signal);
+    }
+
+    .console {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      padding: clamp(1.1rem, 2.5vw, 1.75rem);
+    }
+    .controls:not([hidden]) {
+      display: grid;
+      gap: 0.9rem;
+    }
+    .ask {
+      font-size: var(--step-1);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+    }
+    .moves {
+      display: grid;
+      gap: 0.5rem;
+    }
+    .moves .btn {
+      justify-content: flex-start;
+      height: auto;
+      min-height: 2.9rem;
+      padding-block: 0.6rem;
+      white-space: normal;
+      text-align: left;
+      line-height: 1.25;
+    }
+    .moves .btn[hidden] {
+      display: none;
+    }
+    .moves .btn[aria-disabled='true'] {
+      background: transparent;
+      border-color: var(--line);
+      color: var(--fg-faint);
+      text-decoration: line-through;
+      cursor: not-allowed;
+    }
+    .wrong {
+      padding: 0.7rem 0.85rem;
+      border-radius: var(--radius-sm);
+      background: var(--amber-soft);
+      font-size: 0.92rem;
+      line-height: 1.5;
+    }
+    .log {
+      display: grid;
+      gap: 0.9rem;
+      font-size: 0.95rem;
+      line-height: 1.55;
+    }
+    .do {
+      display: block;
+      font-weight: 600;
+    }
+    .then {
+      display: block;
+      color: var(--fg-muted);
+    }
+    .result {
+      font-size: 0.95rem;
+      line-height: 1.55;
+      font-weight: 550;
+    }
+    .result .link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      margin-top: 0.5rem;
+    }
+    .score {
+      display: block;
+      font-weight: 400;
+      color: var(--fg-muted);
+    }
+    .score:empty {
+      display: none;
+    }
+    /* With JavaScript the log shows what has happened so far: finished moves as ticks, the latest with its reason. */
+    &[data-ready] [data-step]:not([data-st]),
+    &[data-ready]:not([data-done]) .result {
+      display: none;
+    }
+    &[data-ready] .log {
+      gap: 0.5rem;
+    }
+    &[data-ready] [data-st='past'] .then {
+      display: none;
+    }
+    &[data-ready] [data-st='past'] .do {
+      font-weight: 450;
+      color: var(--fg-muted);
+    }
+    &[data-ready] [data-step] {
+      position: relative;
+      padding-left: 1.4rem;
+    }
+    &[data-ready] [data-step]::before {
+      content: '';
+      position: absolute;
+      left: 0.15rem;
+      top: 0.42em;
+      width: 0.65rem;
+      height: 0.65rem;
+      border-radius: 2px;
+      background: var(--signal);
+    }
+    &[data-ready] [data-step]:first-child::before {
+      background: var(--red);
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    /* Motion only answers a move: traffic runs on the wires while a drill is open, and a failing part drops. */
+    @media (prefers-reduced-motion: no-preference) {
+      &:not([data-phase='0']) .wires path[data-state='busy'] {
+        animation: drill-flow 700ms linear infinite;
+      }
+      .nodes [data-state='failed'] {
+        animation: drill-drop 420ms var(--ease-out);
+      }
+      &[data-ready] [data-st='now'],
+      .wrong:not([hidden]) {
+        animation: drill-unfold 260ms var(--ease-out);
+      }
+    }
+
+    @media (max-width: 900px) {
+      grid-template-columns: minmax(0, 1fr);
+      .board {
+        min-height: 17rem;
+        padding: 0.35rem;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+        border-radius: var(--radius) var(--radius) 0 0;
+      }
+      .board[data-rows='3'] {
+        min-height: 22rem;
+      }
+      .wires {
+        inset: 0.35rem;
+        width: calc(100% - 0.7rem);
+        height: calc(100% - 0.7rem);
+      }
+    }
+    @media (max-width: 560px) {
+      .nodes li {
+        width: calc(100% - 0.7rem);
+        padding: 0.5rem 0.5rem 0.5rem;
+      }
+      .nm {
+        font-size: 0.78rem;
+      }
+    }
+  }
+  @keyframes drill-flow {
+    to {
+      stroke-dashoffset: -14;
+    }
+  }
+  @keyframes drill-drop {
+    0% {
+      transform: none;
+    }
+    30% {
+      transform: translateY(7px) rotate(-1.2deg);
+    }
+  }
+  @keyframes drill-unfold {
+    from {
+      clip-path: inset(0 0 100% 0);
+    }
+  }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-drill]').forEach((root, n) => {
+    const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const parts = [...root.querySelectorAll<HTMLElement | SVGElement>('[data-s]')];
+    const words = [...root.querySelectorAll<HTMLElement>('[data-words]')];
+    const steps = [...root.querySelectorAll<HTMLElement>('[data-step]')];
+    const [a, b] = root.querySelectorAll<HTMLButtonElement>('[data-move]');
+    const [ask, wrong, say, score] = ['[data-prompt]', '[data-wrong]', '[data-say]', '[data-score]'].map((s) => $(s));
+    const text = (li: HTMLElement, sel: string) => li.querySelector(sel)!.textContent!.trim();
+    let phase = 0;
+    let misses = 0;
+
+    const render = () => {
+      root.dataset.phase = String(phase);
+      const done = phase === steps.length;
+      root.toggleAttribute('data-done', done);
+      root.toggleAttribute('data-incident', phase > 0 && !done);
+      parts.forEach((p) => (p.dataset.state = p.dataset.s!.split(',')[phase]));
+      words.forEach((w) => (w.textContent = w.dataset.words!.split(',')[phase]));
+      steps.forEach((li, i) => (i < phase ? (li.dataset.st = i === phase - 1 ? 'now' : 'past') : delete li.dataset.st));
+      wrong.hidden = true;
+      const next = steps[phase];
+      const trap = next?.dataset.trap;
+      // The right answer changes sides from step to step, so position gives nothing away.
+      const [right, other] = trap && (phase + n) % 2 ? [b, a] : [a, b];
+      for (const btn of [a, b]) btn.removeAttribute('aria-disabled');
+      right.textContent = next ? text(next, '.do') : 'Reset the drill';
+      right.dataset.move = 'right';
+      other.dataset.move = 'trap';
+      other.textContent = trap ?? '';
+      a.hidden = false;
+      b.hidden = !trap;
+      ask.textContent = done ? 'Recovered.' : phase === 0 ? 'Everything is healthy. Break it.' : trap ? 'What do you do next?' : 'One step left.';
+      if (done) score.textContent = misses ? `You took ${misses} wrong turn${misses > 1 ? 's' : ''}. That is what drills are for.` : 'No wrong turns.';
+    };
+
+    const move = (btn: HTMLButtonElement) => {
+      if (btn.getAttribute('aria-disabled') === 'true') return;
+      if (btn.dataset.move === 'trap') {
+        misses++;
+        btn.setAttribute('aria-disabled', 'true');
+        wrong.textContent = steps[phase].dataset.why!;
+        wrong.hidden = false;
+        say.textContent = `Not that. ${wrong.textContent}`;
+        return;
+      }
+      if (phase === steps.length) [phase, misses] = [0, 0];
+      else phase++;
+      render();
+      say.textContent = phase ? `${text(steps[phase - 1], '.then')} ${ask.textContent}` : ask.textContent;
+      if (btn.hidden) a.focus();
+    };
+
+    for (const btn of [a, b]) btn.addEventListener('click', () => move(btn));
+    $('[data-controls]').hidden = false;
+    root.dataset.ready = '';
+    render();
+  });
+</script>

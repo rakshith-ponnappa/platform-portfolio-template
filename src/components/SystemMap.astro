@@ -1,0 +1,50 @@
+---
+// The drill's system as a small unlabelled drawing, used as the picture of a case study in lists. Decorative.
+import { rows, wire, centre, CELL, type Drill } from '../lib/drill';
+interface Props {
+  drill: Drill;
+}
+const { drill } = Astro.props;
+const h = rows(drill);
+const hit = new Set(Object.entries(drill.steps[0].set).flatMap(([id, s]) => (s === 'failed' ? [id] : [])));
+---
+
+<svg class="sysmap" viewBox={`0 0 ${3 * CELL} ${h * CELL}`} aria-hidden="true">
+  {drill.edges.map((e) => <path d={wire(drill, e)} />)}
+  {
+    drill.nodes.map((n) => {
+      const c = centre(n.at);
+      return (
+        <g class:list={[{ hit: hit.has(n.id), idle: n.state === 'idle' }]}>
+          <rect x={c.x - 34} y={c.y - 22} width="68" height="44" rx="3" />
+          <rect class="lamp" x={c.x - 34} y={c.y - 22} width="68" height="7" rx="2" />
+        </g>
+      );
+    })
+  }
+</svg>
+
+<style is:global>
+  .sysmap {
+    width: 100%;
+    height: auto;
+  }
+  .sysmap path {
+    fill: none;
+    stroke: var(--line-strong);
+    stroke-width: 1.5;
+  }
+  .sysmap rect {
+    fill: var(--bg-raised);
+    stroke: var(--line-strong);
+    stroke-width: 1.5;
+  }
+  .sysmap .lamp {
+    fill: var(--signal);
+    stroke: none;
+    transition: fill var(--t-3) var(--ease-out);
+  }
+  .sysmap .idle .lamp {
+    fill: var(--line-strong);
+  }
+</style>

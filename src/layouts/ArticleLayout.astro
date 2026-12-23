@@ -1,0 +1,614 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import Icon from '../components/Icon.astro';
+import Drill from '../components/Drill.astro';
+import type { Drill as DrillData } from '../lib/drill';
+import Diagram from '../components/Diagram.astro';
+import ContactCTA from '../components/ContactCTA.astro';
+import { markdownPath } from '../lib/markdown';
+import type { MarkdownHeading } from 'astro';
+
+interface Meta {
+  k: string;
+  v: string;
+}
+interface Link {
+  href: string;
+  title: string;
+}
+interface Props {
+  kind: 'work' | 'projects';
+  slug: string;
+  title: string;
+  summary: string;
+  meta: Meta[];
+  metrics: { value: string; label: string }[];
+  stack: string[];
+  highlights?: string[];
+  repo?: string;
+  drill?: DrillData;
+  diagram?: string;
+  diagramAlt?: string;
+  headings: MarkdownHeading[];
+  prev?: Link;
+  next?: Link;
+  jsonLd?: Record<string, unknown>[];
+  ogImage?: string;
+}
+const p = Astro.props;
+const section = p.kind === 'work' ? { href: '/work/', label: 'Work' } : { href: '/projects/', label: 'Projects' };
+const toc = p.headings.filter((h) => h.depth === 2);
+const isWork = p.kind === 'work';
+// Postmortem phases come straight from the case study's own ## headings.
+const phases = isWork && toc.length >= 3 ? toc.map((h) => ({ slug: h.slug, label: /\bnext\b/i.test(h.text) ? 'Next' : h.text })) : [];
+// A metric only gets a diff sign when its label states the direction; anything else stays neutral.
+const signOf = (label: string): '+' | '−' | '' =>
+  /\b(reduc(tion|ed)|decrease[sd]?|fewer|cut|removed|cleaned up|decommissioned|retired)\b/i.test(label)
+    ? '−'
+    : /\b(savings?|saved|increase[sd]?|gain(ed)?|added)\b/i.test(label)
+      ? '+'
+      : '';
+const breadcrumbs = {
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: Astro.site?.toString() },
+    { '@type': 'ListItem', position: 2, name: section.label, item: new URL(section.href, Astro.site).toString() },
+    { '@type': 'ListItem', position: 3, name: p.title },
+  ],
+};
+---
+
+<BaseLayout title={p.title} description={p.summary} type="article" jsonLd={[breadcrumbs, ...(p.jsonLd ?? [])]} image={p.ogImage} markdown={markdownPath(p.kind, p.slug)}>
+  <article data-kind={p.kind}>
+    <header class="head container-x">
+      <nav class="crumbs mono" aria-label="Breadcrumb">
+        <a href={section.href}><Icon name="arrow-left" size={14} /> {section.label}</a>
+        <span>/</span>
+        <span aria-current="page">{p.slug}</span>
+      </nav>
+      <h1 data-vt={`${p.kind === 'work' ? 'work' : 'proj'}-${p.slug}`}>{p.title}</h1>
+      <p class="lede">{p.summary}</p>
+
+      <dl class="meta">
+        {
+          p.meta.map((m) => (
+            <div>
+              <dt class="mono">{m.k}</dt>
+              <dd>{m.v}</dd>
+            </div>
+          ))
+        }
+      </dl>
+
+      {
+        p.metrics.length > 0 && (
+          <dl class:list={['metrics', { diff: isWork }]}>
+            {p.metrics.map((m) => {
+              const sign = signOf(m.label);
+              return (
+                <div data-sign={isWork ? (sign === '+' ? 'plus' : sign ? 'minus' : 'none') : undefined}>
+                  <dt class="tabular">{m.value}</dt>
+                  <dd>{m.label}</dd>
+                </div>
+              );
+            })}
+          </dl>
+        )
+      }
+
+      {
+        phases.length > 0 && (
+          <nav class="phases" aria-label="Postmortem phases">
+            <p class="ph-k mono">
+              <span>postmortem</span> {phases.length} phases
+            </p>
+            <ol>
+              {phases.map((ph, i) => (
+                <li>
+                  <a href={`#${ph.slug}`} data-phase={ph.slug}>
+                    <span class="ph-i mono tabular">{String(i + 1).padStart(2, '0')}</span>
+                    <span class="ph-t">{ph.label}</span>
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        )
+      }
+    </header>
+
+    {
+      p.drill && (
+        <section class="container-x drillbox" aria-labelledby="drill-title">
+          <h2 id="drill-title" class="display" data-vt={`map-${p.slug}`}>{p.drill.title}</h2>
+          <p class="drill-note">Break it, then choose each next move. The answers are the decisions explained below.</p>
+          <Drill drill={p.drill} id={`drill-${p.slug}`} />
+        </section>
+      )
+    }
+
+    {
+      p.diagram && (
+        <div class="container-x fig">
+          <Diagram src={p.diagram} alt={p.diagramAlt ?? p.title} />
+        </div>
+      )
+    }
+
+    <div class="container-x body">
+      <div class="rail">
+        <div class="sticky">
+          {
+            toc.length > 0 && (
+              <nav class="toc" aria-label="On this page">
+                <p class="eyebrow">On this page</p>
+                <ol>
+                  {toc.map((h) => (
+                    <li>
+                      <a href={`#${h.slug}`} data-toc={h.slug}>
+                        {h.text}
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+              </nav>
+            )
+          }
+          <aside class="side">
+            {
+              p.highlights && p.highlights.length > 0 && (
+                <div class="blk">
+                  <p class="eyebrow">Highlights</p>
+                  <ul class="hl">
+                    {p.highlights.map((h) => (
+                      <li>{h}</li>
+                    ))}
+                  </ul>
+                </div>
+              )
+            }
+            <div class="blk">
+              <p class="eyebrow">Stack</p>
+              <ul class="stack">
+                {p.stack.map((s) => <li class="chip">{s}</li>)}
+              </ul>
+            </div>
+            {
+              p.repo && (
+                <a class="btn repo" href={p.repo} rel="noopener">
+                  <Icon name="github" /> View on GitHub <Icon name="arrow-up-right" size={14} />
+                </a>
+              )
+            }
+          </aside>
+        </div>
+      </div>
+      <div class="prose" data-prose>
+        <slot />
+      </div>
+    </div>
+
+    <nav class="container-x pager" aria-label="More">
+      {
+        p.prev ? (
+          <a href={p.prev.href} class="card glow">
+            <span class="mono k">← previous</span>
+            <span>{p.prev.title}</span>
+          </a>
+        ) : (
+          <span />
+        )
+      }
+      {
+        p.next && (
+          <a href={p.next.href} class="card glow nx">
+            <span class="mono k">next →</span>
+            <span>{p.next.title}</span>
+          </a>
+        )
+      }
+    </nav>
+  </article>
+  <ContactCTA />
+</BaseLayout>
+
+<style>
+  .head {
+    padding-top: clamp(2.5rem, 6vw, 5rem);
+  }
+  .crumbs {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    font-size: 0.75rem;
+    color: var(--fg-faint);
+    margin-bottom: 2.5rem;
+  }
+  .crumbs a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--fg-muted);
+  }
+  .crumbs a:hover {
+    color: var(--fg);
+  }
+  h1 {
+    margin-top: 1rem;
+    font-family: var(--font-display);
+    font-weight: 680;
+    font-stretch: 125%;
+    font-size: calc(var(--step-4) * 0.86);
+    letter-spacing: -0.04em;
+    line-height: 1;
+    max-width: 24ch;
+    overflow-wrap: break-word;
+  }
+  .lede {
+    margin-top: 1.5rem;
+    max-width: 50rem;
+  }
+  .meta {
+    margin-top: 2.5rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 0;
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .meta div {
+    padding: 1rem 1.15rem;
+    /* Hairlines on the cells (outer edges are clipped by the wrapper), so a short last row leaves clean background. */
+    box-shadow:
+      1px 0 0 var(--line-soft),
+      0 1px 0 var(--line-soft);
+  }
+  .meta dt {
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--fg-faint);
+  }
+  .meta dd {
+    margin-top: 0.35rem;
+    font-size: 0.95rem;
+  }
+  /* Key figures as one ruled ledger. A sign appears only when the label states the direction. */
+  .metrics {
+    margin-top: 2.5rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr));
+    gap: 1.75rem 2.5rem;
+    padding-block: 1.75rem;
+    border-block: 1px solid var(--line);
+  }
+  .metrics dt {
+    font-family: var(--font-display);
+    font-weight: 680;
+    font-stretch: 125%;
+    font-size: min(var(--step-3), 2.6rem);
+    letter-spacing: -0.035em;
+    line-height: 1;
+  }
+  .metrics dd {
+    margin-top: 0.6rem;
+    font-size: 0.9rem;
+    color: var(--fg-muted);
+    line-height: 1.4;
+    max-width: 26ch;
+  }
+  .diff [data-sign='plus'] dt::before {
+    content: '+';
+    content: '+' / '';
+    color: var(--signal);
+  }
+  .diff [data-sign='minus'] dt::before {
+    content: '\2212';
+    content: '\2212' / '';
+    color: var(--signal);
+  }
+  .drillbox {
+    margin-top: clamp(3rem, 6vw, 5rem);
+  }
+  .drillbox h2 {
+    font-size: var(--step-2);
+  }
+  .drill-note {
+    margin-block: 0.6rem 1.5rem;
+    color: var(--fg-muted);
+  }
+  .phases {
+    margin-top: 2rem;
+  }
+  .ph-k {
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--fg-faint);
+  }
+  .ph-k span {
+    color: var(--signal);
+    margin-right: 0.4rem;
+  }
+  .phases ol {
+    margin-top: 0.75rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+    gap: 0.35rem;
+  }
+  .phases a {
+    position: relative;
+    display: grid;
+    gap: 0.2rem;
+    padding: 0.85rem 0.5rem 0.4rem 0;
+    border-top: 2px solid var(--line);
+    color: var(--fg-muted);
+    transition:
+      color var(--t-2),
+      border-color var(--t-2);
+  }
+  .phases a::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: -6px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--bg);
+    border: 2px solid var(--line);
+    transition:
+      background var(--t-2),
+      border-color var(--t-2);
+  }
+  .ph-i {
+    font-size: 0.75rem;
+    color: var(--fg-faint);
+  }
+  .ph-t {
+    font-size: 0.9rem;
+    font-weight: 520;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+  }
+  .phases a:hover {
+    color: var(--fg);
+  }
+  .phases a:hover::before {
+    border-color: var(--fg-muted);
+  }
+  .phases a[data-past] {
+    border-top-color: color-mix(in oklch, var(--signal) 55%, var(--line));
+  }
+  .phases a[data-past]::before {
+    background: color-mix(in oklch, var(--signal) 55%, var(--line));
+    border-color: transparent;
+  }
+  .phases a[aria-current] {
+    color: var(--fg);
+    border-top-color: var(--signal);
+  }
+  .phases a[aria-current]::before {
+    background: var(--signal);
+    border-color: var(--signal);
+    box-shadow: 0 0 0 4px var(--signal-soft);
+  }
+  .phases a[aria-current] .ph-i {
+    color: var(--signal);
+  }
+  .fig {
+    margin-top: clamp(2.5rem, 5vw, 4rem);
+  }
+  .body {
+    margin-top: clamp(2.5rem, 5vw, 4rem);
+    display: grid;
+    grid-template-columns: 15.5rem minmax(0, 1fr);
+    gap: clamp(2rem, 5vw, 5rem);
+  }
+  .sticky {
+    position: sticky;
+    top: calc(var(--header-h) + 1.5rem);
+    display: grid;
+    gap: 2rem;
+  }
+  .side {
+    display: grid;
+    gap: 2rem;
+  }
+  .toc ol {
+    position: relative;
+    margin-top: 0.8rem;
+    display: grid;
+    gap: 0.1rem;
+    border-left: 1px solid var(--line-soft);
+  }
+  .toc a {
+    display: block;
+    padding: 0.3rem 0 0.3rem 0.9rem;
+    margin-left: -1px;
+    border-left: 1px solid transparent;
+    font-size: 0.88rem;
+    color: var(--fg-faint);
+    transition:
+      color var(--t-2),
+      border-color var(--t-2);
+  }
+  .toc a:hover {
+    color: var(--fg);
+  }
+  .toc a[aria-current='true'] {
+    color: var(--fg);
+    border-left-color: var(--signal);
+  }
+  /* Reading progress on the case-study TOC rail; without scroll timelines or with reduced motion the rail stays static. */
+  @supports (animation-timeline: scroll()) {
+    @media (prefers-reduced-motion: no-preference) and (min-width: 961px) {
+      [data-kind='work'] .toc ol::before {
+        content: '';
+        position: absolute;
+        left: -1px;
+        top: 0;
+        width: 1px;
+        height: 100%;
+        background: var(--signal);
+        transform-origin: top;
+        animation: read-progress linear both;
+        pointer-events: none;
+      }
+      /* Separate rule: the CSS minifier would otherwise fold the timeline into the animation shorthand, which Chrome rejects. */
+      article[data-kind='work'] .toc ol::before {
+        animation-timeline: scroll(root block);
+      }
+      @keyframes read-progress {
+        from {
+          transform: scaleY(0);
+        }
+        to {
+          transform: scaleY(1);
+        }
+      }
+    }
+  }
+  .blk .eyebrow,
+  .toc .eyebrow {
+    color: var(--fg-faint);
+  }
+  .hl {
+    margin-top: 0.8rem;
+    display: grid;
+    gap: 0.6rem;
+    font-size: 0.88rem;
+    color: var(--fg-muted);
+    line-height: 1.45;
+  }
+  .hl li {
+    padding-left: 0.9rem;
+    position: relative;
+  }
+  .hl li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.6em;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--signal);
+  }
+  .stack {
+    margin-top: 0.8rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .repo {
+    justify-content: center;
+  }
+  .pager {
+    margin-top: clamp(4rem, 8vw, 6rem);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+  .pager a {
+    display: grid;
+    gap: 0.4rem;
+    padding: 1.3rem 1.4rem;
+    font-weight: 560;
+    letter-spacing: -0.01em;
+  }
+  .pager .k {
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--fg-faint);
+  }
+  .pager .nx {
+    text-align: right;
+    grid-column: 2;
+  }
+  @media (max-width: 960px) {
+    .body {
+      display: flex;
+      flex-direction: column;
+    }
+    /* Flatten the rail so the TOC leads the prose and the stack/highlights follow it. */
+    .rail,
+    .sticky {
+      display: contents;
+    }
+    .toc {
+      order: -1;
+      padding: 1rem 1.1rem;
+      border: 1px solid var(--line-soft);
+      border-radius: var(--radius);
+      background: var(--bg-raised);
+    }
+    .prose {
+      order: 1;
+    }
+    .side {
+      order: 2;
+    }
+  }
+  @media (max-width: 600px) {
+    .metrics {
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem 1.25rem;
+    }
+    .phases ol {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      row-gap: 0.9rem;
+    }
+  }
+  @media (max-width: 600px) {
+    .pager {
+      grid-template-columns: 1fr;
+    }
+    .pager .nx {
+      grid-column: 1;
+    }
+  }
+</style>
+
+<script>
+  // Scroll-spy for the TOC and the postmortem phase timeline.
+  const heads = [...document.querySelectorAll<HTMLElement>('[data-prose] h2[id]')];
+  const tocLinks = [...document.querySelectorAll<HTMLAnchorElement>('[data-toc]')];
+  const phaseLinks = [...document.querySelectorAll<HTMLAnchorElement>('[data-phase]')];
+  if (heads.length && (tocLinks.length || phaseLinks.length)) {
+    let current: string | null | undefined;
+    const update = () => {
+      const line = innerHeight * 0.3;
+      let id: string | null = null;
+      // The active section is the last heading above the reading line; above the first heading nothing is active.
+      for (const h of heads) {
+        if (h.getBoundingClientRect().top <= line) id = h.id;
+        else break;
+      }
+      if (id === current) return;
+      current = id;
+      tocLinks.forEach((a) => (a.dataset.toc === id ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
+      const at = phaseLinks.findIndex((a) => a.dataset.phase === id);
+      phaseLinks.forEach((a, i) => {
+        a.toggleAttribute('data-past', at >= 0 && i < at);
+        if (i === at) a.setAttribute('aria-current', 'step');
+        else a.removeAttribute('aria-current');
+      });
+    };
+    let raf = 0;
+    addEventListener(
+      'scroll',
+      () => {
+        if (!raf)
+          raf = requestAnimationFrame(() => {
+            raf = 0;
+            update();
+          });
+      },
+      { passive: true },
+    );
+    addEventListener('resize', update, { passive: true });
+    update();
+  }
+</script>

@@ -1,0 +1,137 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import SystemMap from './SystemMap.astro';
+
+interface Props {
+  items: CollectionEntry<'work'>[];
+}
+const { items } = Astro.props;
+---
+
+<ol class="work-list">
+  {
+    items.map((w) => (
+      <li>
+        <a href={`/work/${w.id}/`} class="row">
+          <div class="pic" data-vt={w.data.drill && `map-${w.id}`}>
+            {w.data.drill && <SystemMap drill={w.data.drill} />}
+          </div>
+          <div class="main">
+            <h3 class="display" data-vt={`work-${w.id}`}>
+              {w.data.title}
+            </h3>
+            <p class="client">
+              {w.data.client}, {w.data.industry.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}
+            </p>
+            <p class="summary">{w.data.summary}</p>
+            <p class="stack mono">{[...w.data.clouds, ...w.data.stack.slice(0, 4)].join(', ')}</p>
+          </div>
+          <dl class="metrics">
+            {w.data.metrics.slice(0, 2).map((m) => (
+              <div>
+                <dt class="display tabular">{m.value}</dt>
+                <dd>{m.label}</dd>
+              </div>
+            ))}
+          </dl>
+        </a>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  .work-list {
+    display: grid;
+    border-top: 1px solid var(--line);
+  }
+  .work-list li {
+    border-bottom: 1px solid var(--line);
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr) minmax(0, 12.5rem);
+    gap: clamp(1.25rem, 3vw, 3rem);
+    padding-block: clamp(1.5rem, 3vw, 2.5rem);
+  }
+  /* A case study without a drill has no drawing; its text takes the room. */
+  .row:has(.pic:empty) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 12.5rem);
+  }
+  .pic:empty {
+    display: none;
+  }
+  .pic {
+    align-self: start;
+    padding: 0.5rem;
+    max-width: 15rem;
+    border-radius: var(--radius);
+    background: var(--bg-sunken);
+  }
+  /* Point at a case study and the part that fails in its drill goes red. */
+  .row:is(:hover, :focus-visible) .pic :global(.sysmap .hit .lamp) {
+    fill: var(--red);
+  }
+  h3 {
+    font-size: calc(var(--step-2) * 0.92);
+    line-height: 1.12;
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.18em;
+    transition: text-decoration-color var(--t-2);
+  }
+  .row:hover h3 {
+    text-decoration-color: currentColor;
+  }
+  .client {
+    margin-top: 0.7rem;
+    font-weight: 550;
+  }
+  .summary {
+    margin-top: 0.6rem;
+    color: var(--fg-muted);
+    max-width: 58ch;
+    font-size: 0.98rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .stack {
+    margin-top: 0.9rem;
+    font-size: 0.78rem;
+    line-height: 1.6;
+    color: var(--fg-faint);
+  }
+  .metrics {
+    display: grid;
+    align-content: start;
+    gap: 1.25rem;
+  }
+  .metrics dt {
+    font-size: var(--step-2);
+    line-height: 1;
+  }
+  .metrics dd {
+    margin-top: 0.4rem;
+    font-size: 0.85rem;
+    color: var(--fg-muted);
+    line-height: 1.35;
+  }
+  @media (max-width: 1000px) {
+    .row,
+    .row:has(.pic:empty) {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.25rem;
+    }
+    .pic {
+      max-width: 18rem;
+      width: 100%;
+    }
+    .metrics {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+</style>
